@@ -11,7 +11,7 @@ build_anima_dictionary.py が生成した alias->canonical マップを使い、
 
 Aho-Corasick の検索は O(n + z) で辞書サイズに依存しないため、この層は数万個の
 タグでも実行時コストなしにスケールする。エイリアスリストにない言い換えは扱えず、
-文脈も理解しない —— それは上位の Gemma 生成側の役割である。
+文脈も理解しない —— それは上位のチャットモデル生成側の役割である。
 """
 from __future__ import annotations
 import json

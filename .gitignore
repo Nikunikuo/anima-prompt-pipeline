@@ -5,6 +5,13 @@ __pycache__/
 *.pyc
 *.npy
 
+# Secrets
+.env
+anima_pipeline/.env
+
+# Grok Build CLI working directory
+.grok-cwd/
+
 # 取得・生成するデータ(コミットしない)。プレースホルダだけ残す。
 anima_pipeline/data/raw/*
 !anima_pipeline/data/raw/README.md

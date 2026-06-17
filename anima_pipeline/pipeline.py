@@ -1,14 +1,14 @@
 """日本語 -> Anima プロンプトの変換パイプライン。
 
   1. 日本語 -> 英語に翻訳          (ChatClient.translate_ja_en)
-  2. Gemma が anima_rules.txt の順序で Anima タグ列(+任意の自然文)を生成する
+  2. チャットモデルが anima_rules.txt の順序で Anima タグ列(+任意の自然文)を生成する
   3. 辞書でスナップ補正            (Normalizer.snap_tag: 別名->正規形・近い実在タグへ)
   4. 検出したキャラ/作品名・アーティスト名を、キャラブロックの頭へ注入する
      (キャラ/作品名はそのまま、アーティストは @ 付き)
   5. 文字列へ整形                  (constrain.render: 並べ替えない)
   6. ネガティブプロンプト(config.NEGATIVE_PROMPT)を結果に添える
 
-使うサーバーは Gemma(config.CHAT_URL)だけ。手で調整するルールは
+使うチャットモデルは config.py で選ぶ。手で調整するルールは
 prompts/anima_rules.txt にあり、実行時に読み込む。JSON 出力の指示はコードが付加し、
 ルールファイルには保存しない。
 """
@@ -75,7 +75,7 @@ def load_fewshot() -> list[dict]:
 
 
 def _loads_json_obj(text: str):
-    """Gemma の出力から JSON オブジェクトを取り出す。素直に解析できないときは、
+    """チャットモデルの出力から JSON オブジェクトを取り出す。素直に解析できないときは、
     コードフェンスを剥がす / 本文中の {...} を全部拾って本体らしいものを選ぶ、という
     保険を試す(思考文の後ろに JSON が続く場合や、断片が複数ある場合のため)。"""
     text = (text or "").strip()
@@ -118,6 +118,47 @@ def _loads_json_obj(text: str):
         if "tags" in obj or "natural" in obj:
             return obj
     return candidates[-1]
+
+
+def _fallback_tags_from_english(english: str) -> list[str]:
+    """Model JSON が壊れた場合の最低限フォールバック。
+
+    ルールに沿った完全なタグ列ではないが、空プロンプトで成功扱いするより安全。
+    辞書スナップ前提の素朴なタグだけを返す。
+    """
+    low = english.lower()
+    tags = [
+        "masterpiece", "best quality", "score_9", "score_8", "score_7",
+        "year 2025", "newest", "highres", "absurdres", "very aesthetic",
+        "safe",
+    ]
+    if any(w in low for w in ("two girls", "2 girls", "2girls")):
+        tags.extend(["2girls", "multiple girls"])
+    elif any(w in low for w in ("boy", "man", "male")) and "girl" not in low:
+        tags.extend(["1boy", "solo"])
+    else:
+        tags.extend(["1girl", "solo"])
+
+    keyword_tags = [
+        ("brown hair", "brown hair"),
+        ("black hair", "black hair"),
+        ("blonde hair", "blonde hair"),
+        ("white hair", "white hair"),
+        ("red hair", "red hair"),
+        ("blue eyes", "blue eyes"),
+        ("green eyes", "green eyes"),
+        ("red eyes", "red eyes"),
+        ("classroom", "classroom"),
+        ("window", "window"),
+        ("indoors", "indoors"),
+        ("standing", "standing"),
+        ("sitting", "sitting"),
+        ("school uniform", "school uniform"),
+    ]
+    for phrase, tag in keyword_tags:
+        if phrase in low:
+            tags.append(tag)
+    return tags
 
 
 def _load_alias_map_with_canon(alias_path, tags_jsonl_path) -> dict:
@@ -212,7 +253,7 @@ class AnimaPipeline:
 
     # -- スナップ補正 ---------------------------------------------------------
     def _snap(self, tags) -> list[str]:
-        """Gemma のタグ列を完璧なリストへスナップ補正する。順序は維持する。
+        """チャットモデルのタグ列を完璧なリストへスナップ補正する。順序は維持する。
         - @... / 重み付き / score_N はそのまま(触らない)。
         - アンダースコアはスペースへ。
         - SNAP_MAX_WORDS 以下の短いタグだけ別名表 / ファジーで実在タグへ寄せる。
@@ -269,10 +310,14 @@ class AnimaPipeline:
 
         content = self.chat.chat(self._messages(english))
         obj = _loads_json_obj(content)
+        model_parse_failed = not isinstance(obj, dict)
         if not isinstance(obj, dict):
-            obj = {"tags": [], "natural": ""}
+            obj = {"tags": _fallback_tags_from_english(english), "natural": ""}
 
         tags = self._snap(obj.get("tags", []))
+        if not tags:
+            model_parse_failed = True
+            tags = self._snap(_fallback_tags_from_english(english))
 
         # ユーザー指定タグ(--tags)、本文中で検出したキャラ/作品名、アーティスト名(@付き)を
         # キャラブロックの頭へ注入する。仕様の順序(名前 -> 作品 -> @アーティスト)に寄せて並べる。
@@ -286,6 +331,10 @@ class AnimaPipeline:
 
         prompt = constrain.render({"tags": tags, "natural": obj.get("natural", "")})
 
+        issues = constrain.validate(prompt)
+        if model_parse_failed:
+            issues.append("model output was not valid JSON; used fallback tags")
+
         return {
             "input_ja": ja_prompt,
             "english": english,
@@ -293,7 +342,7 @@ class AnimaPipeline:
             "tags": tags,
             "prompt": prompt,
             "negative": getattr(config, "NEGATIVE_PROMPT", ""),
-            "issues": constrain.validate(prompt),
+            "issues": issues,
         }
 
     # -- アーティスト名の検出 -------------------------------------------------

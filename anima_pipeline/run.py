@@ -6,8 +6,9 @@
   # 一般辞書の外にあるキャラ / アーティストタグを注入する:
   python run.py --tags "fern,@kantoku" "二人の少女が公園のベンチに座っている"
 
-サーバーは Gemma(config.CHAT_URL, 既定 127.0.0.1:8080)だけを使う。
-起動方法は README.md を参照。
+既定では Grok Build CLI(grok -p)を使う。先に `grok login` するか、ヘッドレス環境では
+XAI_API_KEY を設定する。ローカル llama-server に戻す場合は ANIMA_CHAT_PROVIDER=llama_cpp
+と ANIMA_CHAT_URL を指定する。
 """
 from __future__ import annotations
 import argparse
@@ -29,15 +30,42 @@ def cmd_run(ja_prompt: str, extra_tags: list[str]) -> None:
         sys.exit(1)
 
     import requests
+    from generate import ChatConfigurationError
     from pipeline import AnimaPipeline
     try:
         pipe = AnimaPipeline()
         res = pipe.run(ja_prompt, extra_tags=extra_tags)
+    except ChatConfigurationError as e:
+        print(str(e), file=sys.stderr)
+        sys.exit(1)
     except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
         print(
-            f"Gemma サーバーに接続できません({config.CHAT_URL})。\n"
-            f"別のターミナルで llama-server を起動してから、もう一度実行してください"
-            f"(README の「サーバーの起動」を参照)。",
+            f"チャットモデルに接続できません({config.CHAT_PROVIDER}: {config.CHAT_URL})。\n"
+            "Grok Build CLI を使う場合は `grok login` または XAI_API_KEY を確認してください。"
+            "ローカル llama-server を使う場合は別ターミナルで起動してください。",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    except requests.exceptions.HTTPError as e:
+        detail = ""
+        if e.response is not None:
+            detail = e.response.text.strip()
+            if len(detail) > 1000:
+                detail = detail[:1000] + "..."
+        print(
+            f"チャットモデル API がエラーを返しました({config.CHAT_PROVIDER}: {config.CHAT_MODEL})。\n"
+            f"{detail or e}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    if not res.get("prompt", "").strip():
+        raw = (res.get("raw") or "").strip()
+        if len(raw) > 1000:
+            raw = raw[:1000] + "..."
+        print(
+            "Anima prompt が空です。チャットモデルの生成結果を JSON として解釈できませんでした。\n"
+            f"raw output:\n{raw or '(empty)'}",
             file=sys.stderr,
         )
         sys.exit(1)

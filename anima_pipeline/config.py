@@ -1,21 +1,46 @@
 """日本語 -> Anima プロンプトパイプラインの中央設定ファイル。
 
-このファイルを編集して、データの場所・llama-server のポート・挙動を調整します。
+このファイルを編集して、データの場所・チャットモデル・挙動を調整します。
 パスはこのファイルからの相対で解決されるため、どのディレクトリから実行しても
 パイプラインは動作します。
 
 処理の流れ:
-    日本語 -> (Gemma) 英語 -> (Gemma + anima_rules.txt) 順序どおりの Anima タグ列
+    日本語 -> (Grok Build CLI) 英語 -> (Grok Build CLI + anima_rules.txt) 順序どおりの Anima タグ列
     -> 辞書でスナップ補正(別名->正規形・近い実在タグへ寄せる) -> ネガティブ付与 -> 完成
-起動して使うサーバーは Gemma(CHAT_URL)だけです。
+既定では Grok Build CLI をヘッドレス実行します。ローカル llama-server や xAI API に戻すこともできます。
 """
 from __future__ import annotations
+import os
 from pathlib import Path
 
 # --------------------------------------------------------------------------
 # パス
 # --------------------------------------------------------------------------
 ROOT = Path(__file__).resolve().parent
+
+
+def _load_dotenv() -> None:
+    """Load simple KEY=VALUE entries from .env without overriding real env vars."""
+    for path in (ROOT.parent / ".env", ROOT / ".env"):
+        if not path.exists():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("export "):
+                line = line[len("export "):].strip()
+            if "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = value
+
+
+_load_dotenv()
+
 DATA = ROOT / "data"
 RAW = DATA / "raw"            # <-- danbooru.csv / gelbooru.csv をここに置く
 DICT = DATA / "dict"          # <-- build_anima_dictionary.py がここに書き出す
@@ -43,18 +68,46 @@ RULES_PROMPT = PROMPTS / "anima_rules.txt"     # 共有して人間が編集す�
 FEWSHOT = PROMPTS / "fewshot.txt"              # few-shot のお手本(任意。空でもよい)
 
 # --------------------------------------------------------------------------
-# llama-server のエンドポイント(別プロセスとして起動。README.md を参照)
-# 使うのは Gemma の 1 本だけ。
+# チャットモデル設定
+# 既定では Grok Build CLI を使う。.env または環境変数で差し替え可能:
+#   export ANIMA_GROK_COMMAND="grok"
+#   export XAI_API_KEY="xai-..."                   # grok login 済みなら不要
+#   export ANIMA_CHAT_MODEL="grok-build-0.1"        # 任意
+#   export ANIMA_CHAT_PROVIDER="llama_cpp"          # ローカル Gemma に戻す場合
+#   export ANIMA_CHAT_URL="http://127.0.0.1:8080"   # llama-server 等
+#   export ANIMA_CHAT_PROVIDER="xai_api"            # xAI API を直接使う場合
 # --------------------------------------------------------------------------
-CHAT_URL = "http://127.0.0.1:8080"     # Gemma 4(チャット / 翻訳 / 生成)
+CHAT_PROVIDER = os.getenv("ANIMA_CHAT_PROVIDER", "grok_cli").strip().lower()
+_GROK_CLI_PROVIDERS = {"grok_cli", "grok", "grok_build", "cli"}
+_XAI_API_PROVIDERS = {"xai", "xai_api", "xai_responses"}
+_DEFAULT_CHAT_URL = (
+    "https://api.x.ai/v1"
+    if CHAT_PROVIDER in _XAI_API_PROVIDERS
+    else "http://127.0.0.1:8080"
+)
+_DEFAULT_CHAT_MODEL = "grok-build-0.1" if CHAT_PROVIDER in _XAI_API_PROVIDERS else ""
+
+GROK_COMMAND = os.getenv("ANIMA_GROK_COMMAND", "grok")
+GROK_CWD = os.getenv("ANIMA_GROK_CWD", str(ROOT.parent / ".grok-cwd"))
+CHAT_URL = os.getenv("ANIMA_CHAT_URL", _DEFAULT_CHAT_URL)
+CHAT_MODEL = os.getenv("ANIMA_CHAT_MODEL", _DEFAULT_CHAT_MODEL)
+CHAT_API_KEY_ENV = os.getenv("ANIMA_CHAT_API_KEY_ENV", "XAI_API_KEY")
+CHAT_STORE_RESPONSES = (
+    os.getenv("ANIMA_CHAT_STORE_RESPONSES", "false").strip().lower()
+    in {"1", "true", "yes", "on"}
+)
+CHAT_TIMEOUT = int(os.getenv(
+    "ANIMA_CHAT_TIMEOUT",
+    "3600" if CHAT_PROVIDER in (_GROK_CLI_PROVIDERS | _XAI_API_PROVIDERS) else "300",
+))
 
 # --------------------------------------------------------------------------
 # 挙動
 # --------------------------------------------------------------------------
-TRANSLATE_FIRST = True           # 生成の前に Gemma で日本語 -> 英語に翻訳する。
-                                 # False の場合は日本語のまま Gemma に渡す。
+TRANSLATE_FIRST = True           # 生成の前にチャットモデルで日本語 -> 英語に翻訳する。
+                                 # False の場合は日本語のままチャットモデルに渡す。
 
-# prompts/fewshot.txt のお手本を Gemma に提示する。False でゼロショット(お手本なし)。
+# prompts/fewshot.txt のお手本をチャットモデルに提示する。False でゼロショット(お手本なし)。
 # ファイルが空でも自動的にゼロショットになる。
 USE_FEWSHOT = True
 

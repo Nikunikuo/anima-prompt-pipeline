@@ -1,27 +1,27 @@
 # anima_pipeline — 日本語 → Anima プロンプト変換
 
-ローカルの **llama.cpp + Gemma 4** で、日本語の指示を Anima 用プロンプトに変換する
+**Grok Build CLI** で、日本語の指示を Anima 用プロンプトに変換する
 パイプラインです。モデルの追加学習(ファインチューニング)は行いません。日本語の指示は、
 次の流れで Anima 用プロンプトになります。
 
-1. **翻訳** — 日本語の指示を Gemma で英語にする(`generate.ChatClient.translate_ja_en`)
-2. **生成** — Gemma が `prompts/anima_rules.txt` の順序で、Anima のタグ列(+任意の自然文)を書く
+1. **翻訳** — 日本語の指示を Grok Build で英語にする(`generate.ChatClient.translate_ja_en`)
+2. **生成** — Grok Build が `prompts/anima_rules.txt` の順序で、Anima のタグ列(+任意の自然文)を書く
 3. **スナップ補正** — 出てきたタグを、完璧な辞書で実在タグへ寄せる(`postprocess.Normalizer`:
    別名→正規形、`_`→スペース、綴りの僅かなズレは近い実在タグへ)
 4. **検出名の注入** — 本文中のキャラ名・作品名(シリーズ)・アーティスト名を辞書から完全一致で
    拾い、キャラブロックの頭へ差し込む(キャラ/作品名は素のタグ、アーティストは `@` 付き)
 5. **ネガティブプロンプト** — `config.NEGATIVE_PROMPT` を結果に添える
 
-辞書(数万語)は Gemma に渡すのではなく、**後段の補正**に使い切ります。タグの全リスト
-(約 7 万語)は大きすぎて、生成のときに Gemma へ一度に渡すことはできません。そこで本ツールは、
-候補をあらかじめ絞って Gemma に選ばせるのではなく、**Gemma に自由にタグを書かせてから、その綴りや
+辞書(数万語)はチャットモデルに渡すのではなく、**後段の補正**に使い切ります。タグの全リスト
+(約 7 万語)は大きすぎて、生成のときにモデルへ一度に渡すことはできません。そこで本ツールは、
+候補をあらかじめ絞って選ばせるのではなく、**モデルに自由にタグを書かせてから、その綴りや
 言い回しのズレを辞書で実在タグへ直す**という順序にしています。Danbooru のタグをよく知っている
 大きめのモデルでは、こちらのほうが扱いやすく、出力も安定します。
 
-ルール定義は Gemma に渡す**プロンプト**で行い、`prompts/anima_rules.txt` を
+ルール定義はチャットモデルに渡す**プロンプト**で行い、`prompts/anima_rules.txt` を
 ユーザー間で共有・改良していく想定です(`prompts/README.md` を参照)。
 
-> 起動して使うサーバーは **Gemma(:8080)1 つだけ**です。
+> 既定では Grok Build CLI を `grok -p` 相当のヘッドレスモードで使います。
 
 ---
 
@@ -38,10 +38,10 @@ anima_pipeline/
 │   ├── anima_rules.txt   ← 共有・改良するルール(人間が編集)
 │   ├── fewshot.txt       ← お手本(任意。空でもよい)
 │   └── README.md         ← 編集・共有ガイド
-├── config.py        ← パス / ポート / 各種設定
+├── config.py        ← パス / チャットモデル / 各種設定
 ├── postprocess.py   ← スナップ補正(別名→正規タグの正規化・近似一致)
 ├── constrain.py     ← 整形(render)と機械的な検証(validate)
-├── generate.py      ← Gemma チャット/翻訳クライアント
+├── generate.py      ← チャット/翻訳クライアント
 ├── pipeline.py      ← 全体オーケストレーション
 └── run.py           ← CLI
 ```
@@ -92,19 +92,38 @@ python ../build_anima_dictionary.py \
 > 値を下げ、誤検出が気になるなら上げてください。カテゴリごとに
 > `--min-count-by-category "4:50,3:200"` のように上書きもできます。
 
-### 2. Gemma サーバーを起動する
+### 2. Grok Build CLI を設定する
 
-起動するのは **Gemma(:8080)1 つだけ**です。確実な手順(`llama-server` のフルパス・
-`-ot` の付け方・1 行で入力・`--reasoning-budget 0`)は、トップ README の「サーバーの起動」を
-見てください。要点だけ再掲:
+Grok Build CLI をインストールし、ログインします。
 
 ```bash
-~/llama.cpp/build/bin/llama-server -m ~/llama.cpp/models/gemma-4-26B-A4B-it-Q4_K_M.gguf \
-  --port 8080 -c 8192 -ngl 99 -ot "\.ffn_(up|down|gate)_exps\.=CPU" -fa on --jinja --reasoning-budget 0
+curl -fsSL https://x.ai/cli/install.sh | bash
+grok login
 ```
 
-(モデルのファイル名・パスは各自の環境に合わせてください。VRAM が足りないときは `-ot` を必ず付け、
-それでも厳しければ `-ngl 0` で完全 CPU 実行に切り替えられます。)
+ブラウザログインできない環境では、リポジトリルートに `.env` を作り、API key を書きます。
+
+```bash
+cp ../.env.example ../.env
+```
+
+```dotenv
+XAI_API_KEY=xai-...
+```
+
+CLI の実行名が違う場合は `.env` に `ANIMA_GROK_COMMAND` を指定してください。
+
+```dotenv
+ANIMA_GROK_COMMAND=grok
+```
+
+ローカルの Gemma / llama.cpp に戻す場合は、`llama-server` を起動した上で `.env` に次を指定します。
+
+```dotenv
+ANIMA_CHAT_PROVIDER=llama_cpp
+ANIMA_CHAT_URL=http://127.0.0.1:8080
+ANIMA_CHAT_MODEL=
+```
 
 ---
 
@@ -139,8 +158,13 @@ print(res["issues"])     # 検証で見つかった問題(空ならOK)
 
 | 変数 | 既定 | 説明 |
 |---|---|---|
-| `CHAT_URL` | `127.0.0.1:8080` | Gemma(llama-server)のポート |
-| `TRANSLATE_FIRST` | `True` | 生成の前に JP→EN 翻訳する。`False` なら日本語のまま Gemma に渡す |
+| `CHAT_PROVIDER` | `grok_cli` | `grok_cli` なら Grok Build CLI、`llama_cpp` ならローカル互換 API、`xai_api` なら xAI API 直呼び |
+| `GROK_COMMAND` | `grok` | 実行する Grok Build CLI コマンド |
+| `GROK_CWD` | `.grok-cwd` | Grok Build CLI に渡す作業ディレクトリ |
+| `CHAT_MODEL` | 空 | CLI/API に渡すモデル名。空なら Grok Build CLI の既定 |
+| `CHAT_URL` | `http://127.0.0.1:8080` | `llama_cpp` または `xai_api` 用の API ベース URL |
+| `CHAT_API_KEY_ENV` | `XAI_API_KEY` | ヘッドレス認証/API 直呼びで API key を読む環境変数名 |
+| `TRANSLATE_FIRST` | `True` | 生成の前に JP→EN 翻訳する。`False` なら日本語のままモデルに渡す |
 | `GEN_TEMPERATURE` | `0.4` | 生成の temperature(ルール遵守向けに低め) |
 | `GEN_MAX_TOKENS` | `2048` | 出力の最大トークン |
 | `SNAP_MAX_WORDS` | `4` | カンマ区切りの 1 要素がこの語数以下なら「タグ候補」としてスナップ照合。超えると説明句として原文維持 |
