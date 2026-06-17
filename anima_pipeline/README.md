@@ -144,7 +144,47 @@ uv run python anima_pipeline/run.py --tags "fern,@kantoku" "二人の少女が�
 
 出力は「英訳 → Anima プロンプト → ネガティブプロンプト」の順に表示されます(検証で問題が
 あれば末尾に警告)。Anima プロンプトとネガティブプロンプトを、ComfyUI の Anima ワークフローに
-それぞれ貼って生成します。
+それぞれ貼って生成できます。
+
+ComfyUI API へ直接送る場合は、ComfyUI 側でワークフローを `File -> Export Workflow (API)` から
+書き出し、positive / negative のテキスト入力ノード ID を指定します。画像取得は ComfyUI の
+履歴に出る画像を `/view` から取得するため、通常の `SaveImage` ノードを含めてください。
+
+```bash
+uv run python anima_pipeline/run.py --generate \
+  --comfy-workflow workflows/anima_api.json \
+  --comfy-positive-node 6 \
+  --comfy-negative-node 7 \
+  "茶髪の少女が教室の窓辺に立っている"
+```
+
+Comfy Cloud(`https://cloud.comfy.org`)を使う場合は provider と API key を指定します。
+
+```bash
+uv run python anima_pipeline/run.py --generate \
+  --comfy-provider cloud \
+  --comfy-workflow workflows/anima_api.json \
+  --comfy-positive-node 6 \
+  --comfy-negative-node 7 \
+  "茶髪の少女が教室の窓辺に立っている"
+```
+
+`.env` に既定値を書いておけば、毎回指定する必要はありません。CLI 引数を指定した場合は
+`.env` より優先されます。
+
+```dotenv
+ANIMA_COMFY_PROVIDER=cloud
+ANIMA_COMFY_URL=https://cloud.comfy.org
+ANIMA_COMFY_API_KEY_ENV=COMFY_CLOUD_API_KEY
+COMFY_CLOUD_API_KEY=...
+ANIMA_COMFY_WORKFLOW=workflows/anima_api.json
+ANIMA_COMFY_POSITIVE_NODE_ID=6
+ANIMA_COMFY_NEGATIVE_NODE_ID=7
+ANIMA_COMFY_OUTPUT_DIR=outputs/comfy
+ANIMA_COMFY_TIMEOUT=600
+ANIMA_COMFY_REQUEST_TIMEOUT=30
+ANIMA_COMFY_POLL_INTERVAL=1.0
+```
 
 Python から使う場合:
 
@@ -177,6 +217,16 @@ print(res["issues"])     # 検証で見つかった問題(空ならOK)
 | `GEN_MAX_TOKENS` | `2048` | 出力の最大トークン |
 | `SNAP_MAX_WORDS` | `4` | カンマ区切りの 1 要素がこの語数以下なら「タグ候補」としてスナップ照合。超えると説明句として原文維持 |
 | `SNAP_FUZZY_CUTOFF` | `90` | ファジー一致の閾値(0–100)。高いほど誤った寄せを防ぐ。完全一致が無いタグだけがこの経路に入る |
+| `COMFY_PROVIDER` | `local` | `local` ならローカル ComfyUI、`cloud` なら Comfy Cloud |
+| `COMFY_URL` | provider による | `local`: `http://127.0.0.1:8188`、`cloud`: `https://cloud.comfy.org` |
+| `COMFY_API_KEY_ENV` | `COMFY_CLOUD_API_KEY` | Comfy Cloud API key を読む環境変数名 |
+| `COMFY_WORKFLOW` | 空 | `File -> Export Workflow (API)` で書き出した workflow JSON |
+| `COMFY_POSITIVE_NODE_ID` | 空 | `res["prompt"]` を入れるノード ID。`--generate` では必須 |
+| `COMFY_NEGATIVE_NODE_ID` | 空 | `res["negative"]` を入れるノード ID。空なら negative は書き換えない |
+| `COMFY_OUTPUT_DIR` | `outputs/comfy` | ComfyUI から取得した画像の保存先 |
+| `COMFY_TIMEOUT` | `600` | ComfyUI のキュー完了待ち・画像取得のタイムアウト秒数 |
+| `COMFY_REQUEST_TIMEOUT` | `30` | ComfyUI への 1 回の HTTP リクエストのタイムアウト秒数 |
+| `COMFY_POLL_INTERVAL` | `1.0` | ローカル `/history/{prompt_id}` または Cloud `/api/job/{prompt_id}/status` を確認する間隔秒数 |
 | `STATIC_TAGS` | (一覧) | 品質/メタ/安全/人数の「先頭」タグ。検出名を差し込む位置(キャラブロックの頭)の目印に使う |
 | `USE_ARTIST_DICT` | `True` | 本文中のアーティスト名を `data/dict_artist/` で完全一致検出し `@` 付きで注入(ファイルが無ければ自動で無効) |
 | `ARTIST_MIN_SURFACE_LEN` | `3` | この文字数未満のアーティスト名マッチは誤検出回避のため無視 |

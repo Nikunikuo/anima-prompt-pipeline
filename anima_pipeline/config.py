@@ -139,6 +139,45 @@ SNAP_MAX_WORDS = 4
 SNAP_FUZZY_CUTOFF = 90
 
 # --------------------------------------------------------------------------
+# ComfyUI API settings
+# --------------------------------------------------------------------------
+def _optional_path_env(name: str) -> Path | None:
+    value = os.getenv(name, "").strip()
+    if not value:
+        return None
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = ROOT.parent / path
+    return path
+
+
+def _path_env(name: str, default: Path) -> Path:
+    value = os.getenv(name, "").strip()
+    if not value:
+        return default
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = ROOT.parent / path
+    return path
+
+
+COMFY_PROVIDER = os.getenv("ANIMA_COMFY_PROVIDER", "local").strip().lower()
+_DEFAULT_COMFY_URL = (
+    "https://cloud.comfy.org"
+    if COMFY_PROVIDER in {"cloud", "comfy_cloud", "comfycloud", "comfy_org_cloud"}
+    else "http://127.0.0.1:8188"
+)
+COMFY_URL = os.getenv("ANIMA_COMFY_URL", _DEFAULT_COMFY_URL).strip().rstrip("/")
+COMFY_API_KEY_ENV = os.getenv("ANIMA_COMFY_API_KEY_ENV", "COMFY_CLOUD_API_KEY").strip()
+COMFY_WORKFLOW = _optional_path_env("ANIMA_COMFY_WORKFLOW")
+COMFY_POSITIVE_NODE_ID = os.getenv("ANIMA_COMFY_POSITIVE_NODE_ID", "").strip()
+COMFY_NEGATIVE_NODE_ID = os.getenv("ANIMA_COMFY_NEGATIVE_NODE_ID", "").strip()
+COMFY_OUTPUT_DIR = _path_env("ANIMA_COMFY_OUTPUT_DIR", ROOT.parent / "outputs" / "comfy")
+COMFY_TIMEOUT = float(os.getenv("ANIMA_COMFY_TIMEOUT", "600"))
+COMFY_REQUEST_TIMEOUT = float(os.getenv("ANIMA_COMFY_REQUEST_TIMEOUT", "30"))
+COMFY_POLL_INTERVAL = float(os.getenv("ANIMA_COMFY_POLL_INTERVAL", "1.0"))
+
+# --------------------------------------------------------------------------
 # ネガティブプロンプト(Anima 公式ガイドの実用テンプレート)
 # 状況依存の追記(指の本数・俯瞰の上下制御など)は今後のステップで足す。
 # --------------------------------------------------------------------------

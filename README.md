@@ -19,8 +19,8 @@
 キャラブロックの頭へ差し込む機能があります(任意・既定で有効。アーティストには `@` を付与)。
 ネガティブプロンプトも併せて出力します。
 
-> 画像生成そのものは ComfyUI 側で行います。このツールが出すのは「Anima 用に整えた
-> プロンプト文字列」です。
+> 画像生成そのものは ComfyUI 側で行います。このツールは「Anima 用に整えた
+> プロンプト文字列」を出力し、設定すれば ComfyUI API に直接送って画像を保存できます。
 
 ---
 
@@ -154,14 +154,54 @@ uv run python anima_pipeline/run.py --tags "fern" "本を読む少女"          
 ```
 
 出力は「英訳 → Anima プロンプト → ネガティブプロンプト」の順に表示されます。Anima プロンプトと
-ネガティブプロンプトを、ComfyUI の Anima ワークフローにそれぞれ貼って生成します。
+ネガティブプロンプトを、ComfyUI の Anima ワークフローにそれぞれ貼って生成できます。
+
+ComfyUI API へ直接送る場合は、ComfyUI 側でワークフローを `File -> Export Workflow (API)` から
+書き出し、positive / negative のテキスト入力ノード ID を指定します。画像取得は ComfyUI の
+履歴に出る画像を `/view` から取得するため、通常の `SaveImage` ノードを含めてください。
+
+```bash
+uv run python anima_pipeline/run.py --generate \
+  --comfy-workflow workflows/anima_api.json \
+  --comfy-positive-node 6 \
+  --comfy-negative-node 7 \
+  "茶髪の少女が教室の窓辺に立っている"
+```
+
+Comfy Cloud(`https://cloud.comfy.org`)を使う場合は provider と API key を指定します。
+
+```bash
+uv run python anima_pipeline/run.py --generate \
+  --comfy-provider cloud \
+  --comfy-workflow workflows/anima_api.json \
+  --comfy-positive-node 6 \
+  --comfy-negative-node 7 \
+  "茶髪の少女が教室の窓辺に立っている"
+```
+
+毎回指定したくない場合は `.env` に書けます。CLI 引数を指定した場合は `.env` より優先されます。
+
+```dotenv
+ANIMA_COMFY_PROVIDER=cloud
+ANIMA_COMFY_URL=https://cloud.comfy.org
+ANIMA_COMFY_API_KEY_ENV=COMFY_CLOUD_API_KEY
+COMFY_CLOUD_API_KEY=...
+ANIMA_COMFY_WORKFLOW=workflows/anima_api.json
+ANIMA_COMFY_POSITIVE_NODE_ID=6
+ANIMA_COMFY_NEGATIVE_NODE_ID=7
+ANIMA_COMFY_OUTPUT_DIR=outputs/comfy
+ANIMA_COMFY_TIMEOUT=600
+ANIMA_COMFY_REQUEST_TIMEOUT=30
+ANIMA_COMFY_POLL_INTERVAL=1.0
+```
 
 ---
 
 ## 最初に編集する項目
 
 - `anima_pipeline/config.py`:`CHAT_PROVIDER` / `ANIMA_GROK_COMMAND` / `CHAT_URL`、スナップのしきい値
-  (`SNAP_MAX_WORDS` / `SNAP_FUZZY_CUTOFF`)、`USE_ARTIST_DICT` などの挙動。
+  (`SNAP_MAX_WORDS` / `SNAP_FUZZY_CUTOFF`)、`USE_ARTIST_DICT`、ComfyUI 連携
+  (`COMFY_URL` / `COMFY_WORKFLOW` / `COMFY_POSITIVE_NODE_ID` など)の挙動。
 
 ---
 
