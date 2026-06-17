@@ -16,10 +16,18 @@
 
 - 辞書の元になるタグ数データは **Hugging Face の John Steward(HDiffusion)** さんの
   公開データに由来します。
-  - https://huggingface.co/HDiffusion
+  - Danbooru tag counts: https://huggingface.co/datasets/HDiffusion/historical-danbooru-tag-counts
+  - Gelbooru tags: https://huggingface.co/datasets/HDiffusion/gelbooru-tags
 - 本リポジトリはこのデータ(CSV)も、そこから生成した辞書も **同梱していません**。
   各自で上記から取得し、ローカルでビルドしてください。データセットのライセンス・利用条件は
   配布元の記載に従ってください。
+- 自動ダウンロード機能を追加する場合も、それは利用者の環境で配布元から取得するための補助であり、
+  本リポジトリが CSV や生成済み辞書を再配布するものではありません。ただし、取得元の規約・
+  ライセンス・レート制限を迂回する目的で使わないでください。
+- 2026-06-17 時点で、Hugging Face API 上では `historical-danbooru-tag-counts` に
+  `apache-2.0` のライセンスメタデータがあります。一方で `gelbooru-tags` には明示的な
+  ライセンスメタデータを確認できませんでした。明示条件が無いデータは、生成済み辞書を含めて
+  リポジトリに載せない運用にしてください。
 
 ## プロンプトの知見
 
@@ -44,7 +52,7 @@
 
 ## 運用上の注意
 
-- 既定のチャット用モデルとして、無検閲(abliterated/heretic)系ではなく
-  **公式の Gemma instruct** を推奨します。
+- 既定のチャット用モデルは **Grok Build CLI** です。ローカルモデルに戻す場合も、
+  無検閲(abliterated/heretic)系ではなく公式の instruct 系モデルを推奨します。
 - アーティスト名指定は、本文中に明示された名前のみを拾う方式で、`USE_ARTIST_DICT = False`
   で無効化できます。生成物の権利・肖像・各種規約の遵守は利用者の責任です。

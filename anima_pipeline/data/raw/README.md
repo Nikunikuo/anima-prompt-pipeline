@@ -8,12 +8,16 @@
 タグ数データは Hugging Face の **John Steward(HDiffusion)** さんが公開しています。
 こちらから入手してください:
 
-  https://huggingface.co/HDiffusion
+- Danbooru tag counts: https://huggingface.co/datasets/HDiffusion/historical-danbooru-tag-counts
+- Gelbooru tags: https://huggingface.co/datasets/HDiffusion/gelbooru-tags
 
 必要なのは次の2種類です(HDiffusion のデータセット一覧から探せます):
 
 - **Danbooru のタグ数データ**(historical-danbooru-tag-counts 系)
 - **Gelbooru のタグデータ**(gelbooru-tags 系)
+
+ライセンスと利用条件は配布元の記載に従ってください。生成済み辞書も元データの派生物になり得るため、
+このリポジトリにはコミットしません。
 
 ダウンロードした CSV を、このフォルダに次の名前で置いてください
 (別名なら、ビルド時の `--danbooru` / `--gelbooru` 引数をその名前に合わせます):

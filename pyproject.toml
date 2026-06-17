@@ -1,0 +1,17 @@
+[project]
+name = "anima-prompt-pipeline"
+version = "0.1.0"
+description = "Japanese to Anima prompt pipeline using Grok Build CLI and booru tag dictionaries"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "requests>=2.31",
+    "pyahocorasick>=2.0",
+    "rapidfuzz>=3.0",
+    "rank-bm25>=0.2.2",
+    "pandas>=2.0",
+]
+
+[tool.uv]
+package = false

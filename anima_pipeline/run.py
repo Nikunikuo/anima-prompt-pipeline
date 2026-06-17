@@ -1,10 +1,10 @@
 """日本語 -> Anima プロンプトパイプラインの CLI エントリポイント。
 
   # 日本語プロンプトを変換する:
-  python run.py "茶髪の少女が教室の窓辺に立っている"
+  uv run python anima_pipeline/run.py "茶髪の少女が教室の窓辺に立っている"
 
   # 一般辞書の外にあるキャラ / アーティストタグを注入する:
-  python run.py --tags "fern,@kantoku" "二人の少女が公園のベンチに座っている"
+  uv run python anima_pipeline/run.py --tags "fern,@kantoku" "二人の少女が公園のベンチに座っている"
 
 既定では Grok Build CLI(grok -p)を使う。先に `grok login` するか、ヘッドレス環境では
 XAI_API_KEY を設定する。ローカル llama-server に戻す場合は ANIMA_CHAT_PROVIDER=llama_cpp
@@ -22,9 +22,11 @@ def cmd_run(ja_prompt: str, extra_tags: list[str]) -> None:
     if not config.ALIAS_MAP.exists():
         print(
             f"辞書が見つかりません: {config.ALIAS_MAP}\n"
-            f"先に一般タグ辞書を作ってください(README の「辞書を作る」)。anima_pipeline/ の中で:\n"
-            f"  python ../build_anima_dictionary.py --danbooru data/raw/danbooru.csv "
-            f"--gelbooru data/raw/gelbooru.csv --keep-categories 0 --min-count 10 --out-dir data/dict",
+            f"先に一般タグ辞書を作ってください(README の「辞書を作る」)。リポジトリルートで:\n"
+            f"  uv run python build_anima_dictionary.py "
+            f"--danbooru anima_pipeline/data/raw/danbooru.csv "
+            f"--gelbooru anima_pipeline/data/raw/gelbooru.csv "
+            f"--keep-categories 0 --min-count 10 --out-dir anima_pipeline/data/dict",
             file=sys.stderr,
         )
         sys.exit(1)

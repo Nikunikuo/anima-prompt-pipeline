@@ -54,8 +54,10 @@ anima_pipeline/
 
 ## セットアップ
 
+リポジトリルートで実行します。
+
 ```bash
-pip install -r requirements.txt
+uv sync
 ```
 
 ### 1. 辞書を作る
@@ -66,19 +68,22 @@ pip install -r requirements.txt
 
 ```bash
 # (a) 一般タグ -> data/dict(スナップ補正の本体。必須)
-python ../build_anima_dictionary.py \
-  --danbooru data/raw/danbooru.csv --gelbooru data/raw/gelbooru.csv \
-  --keep-categories 0 --min-count 10 --out-dir data/dict
+uv run python build_anima_dictionary.py \
+  --danbooru anima_pipeline/data/raw/danbooru.csv \
+  --gelbooru anima_pipeline/data/raw/gelbooru.csv \
+  --keep-categories 0 --min-count 10 --out-dir anima_pipeline/data/dict
 
 # (b) アーティスト -> data/dict_artist(本文中の名前を @ 付きで検出。任意)
-python ../build_anima_dictionary.py \
-  --danbooru data/raw/danbooru.csv --gelbooru data/raw/gelbooru.csv \
-  --keep-categories 1 --min-count 50 --out-dir data/dict_artist
+uv run python build_anima_dictionary.py \
+  --danbooru anima_pipeline/data/raw/danbooru.csv \
+  --gelbooru anima_pipeline/data/raw/gelbooru.csv \
+  --keep-categories 1 --min-count 50 --out-dir anima_pipeline/data/dict_artist
 
 # (c) キャラ + 作品(シリーズ) -> data/dict_char(本文中の名前を検出。任意)
-python ../build_anima_dictionary.py \
-  --danbooru data/raw/danbooru.csv --gelbooru data/raw/gelbooru.csv \
-  --keep-categories 3,4 --min-count 100 --out-dir data/dict_char
+uv run python build_anima_dictionary.py \
+  --danbooru anima_pipeline/data/raw/danbooru.csv \
+  --gelbooru anima_pipeline/data/raw/gelbooru.csv \
+  --keep-categories 3,4 --min-count 100 --out-dir anima_pipeline/data/dict_char
 ```
 
 各コマンドは出力先に `alias_to_canonical.json` と `anima_tags.jsonl` を**生成します**。
@@ -104,7 +109,7 @@ grok login
 ブラウザログインできない環境では、リポジトリルートに `.env` を作り、API key を書きます。
 
 ```bash
-cp ../.env.example ../.env
+cp .env.example .env
 ```
 
 ```dotenv
@@ -131,10 +136,10 @@ ANIMA_CHAT_MODEL=
 
 ```bash
 # 日本語プロンプトを変換する
-python run.py "茶髪の少女が教室の窓辺に立っている"
+uv run python anima_pipeline/run.py "茶髪の少女が教室の窓辺に立っている"
 
 # 一般辞書にないキャラ名・アーティストタグを手動で注入する
-python run.py --tags "fern,@kantoku" "二人の少女が公園のベンチに座っている"
+uv run python anima_pipeline/run.py --tags "fern,@kantoku" "二人の少女が公園のベンチに座っている"
 ```
 
 出力は「英訳 → Anima プロンプト → ネガティブプロンプト」の順に表示されます(検証で問題が
@@ -144,6 +149,9 @@ python run.py --tags "fern,@kantoku" "二人の少女が公園のベンチに座
 Python から使う場合:
 
 ```python
+import sys
+sys.path.insert(0, "anima_pipeline")
+
 from pipeline import AnimaPipeline
 pipe = AnimaPipeline()
 res = pipe.run("茶髪の少女が教室の窓辺に立っている", extra_tags=["fern", "@kantoku"])
@@ -184,7 +192,7 @@ print(res["issues"])     # 検証で見つかった問題(空ならOK)
 意味的な近さでの照合が効きにくいため、**本文中に書かれた名前を完全一致で拾う**方式です
 (スナップ補正のファジーは使いません)。
 
-`USE_ARTIST_DICT` / `USE_CHAR_DICT` が `True`(既定)なら、`python run.py "..."` の実行時に、
+`USE_ARTIST_DICT` / `USE_CHAR_DICT` が `True`(既定)なら、`uv run python anima_pipeline/run.py "..."` の実行時に、
 翻訳後の英文を辞書と照合し、見つかった名前をキャラブロックの頭へ注入します。仕様の順序
 (キャラ名 → 作品 → `@`アーティスト)に寄せて並べます。アーティストには `@` を付け、
 キャラ名・作品名は素のタグのまま入れます。

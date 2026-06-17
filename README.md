@@ -35,7 +35,7 @@
 - **ComfyUI**(画像生成):https://github.com/comfyanonymous/ComfyUI
 - **Anima 本体 + テキストエンコーダ + VAE**:https://huggingface.co/circlestone-labs/Anima
   （`anima-base-v1.0.safetensors` / `qwen_3_06b_base.safetensors` / `qwen_image_vae.safetensors`）
-- **Python 3.10+** と、`anima_pipeline/requirements.txt` の依存。
+- **uv** と **Python 3.10+**。依存は `pyproject.toml` から `uv` が自動で用意します。
 
 > モデルの重みはこのリポジトリに含めていません。各配布元から取得してください。
 
@@ -46,7 +46,8 @@
 辞書の元データ(タグ CSV)は **同梱していません**。データの出所を尊重するため、
 Hugging Face の **John Steward(HDiffusion)** さんから各自取得してください。
 
-  https://huggingface.co/HDiffusion
+- Danbooru tag counts: https://huggingface.co/datasets/HDiffusion/historical-danbooru-tag-counts
+- Gelbooru tags: https://huggingface.co/datasets/HDiffusion/gelbooru-tags
 
 必要なのは Danbooru のタグ数データと Gelbooru のタグデータです。詳しい置き場所と
 ファイル名・スキーマは [`anima_pipeline/data/raw/README.md`](anima_pipeline/data/raw/README.md)
@@ -60,33 +61,30 @@ Hugging Face の **John Steward(HDiffusion)** さんから各自取得してく�
 > **ホーム配下**で行ってください(`/home` 直下や system ディレクトリは避ける)。
 > zip は**ダウンロードした場所**(多くは `~/Downloads`)を指定して展開します。例:
 > `unzip ~/Downloads/anima-prompt-pipeline.zip -d ~ && cd ~/anima-prompt-pipeline`
-> その後の `python3 -m venv venv` は、この**リポジトリのルートの中**で実行します。
+> その後の `uv run ...` は、この**リポジトリのルートの中**で実行します。
 
 ```bash
-# 1) 仮想環境と依存(Ubuntu 等では 'python' ではなく python3 を使う)
-python -m venv venv
-source venv/bin/activate            # 先頭が (venv) になる。Windows は venv\Scripts\activate
-python -m pip install --upgrade pip
-pip install -r anima_pipeline/requirements.txt
+# 1) 依存を同期する
+uv sync
 
 # 2) タグ CSV を data/raw/ に置く(HDiffusion から取得。上記参照)
 
 # 3) 辞書を作る(一般=本体辞書、アーティスト/キャラ=別辞書。後者2つは任意)
-cd anima_pipeline
-python ../build_anima_dictionary.py \
-  --danbooru data/raw/danbooru.csv --gelbooru data/raw/gelbooru.csv \
-  --keep-categories 0 --min-count 10 --out-dir data/dict
-python ../build_anima_dictionary.py \
-  --danbooru data/raw/danbooru.csv --gelbooru data/raw/gelbooru.csv \
-  --keep-categories 1 --min-count 50 --out-dir data/dict_artist
-python ../build_anima_dictionary.py \
-  --danbooru data/raw/danbooru.csv --gelbooru data/raw/gelbooru.csv \
-  --keep-categories 3,4 --min-count 100 --out-dir data/dict_char
+uv run python build_anima_dictionary.py \
+  --danbooru anima_pipeline/data/raw/danbooru.csv \
+  --gelbooru anima_pipeline/data/raw/gelbooru.csv \
+  --keep-categories 0 --min-count 10 --out-dir anima_pipeline/data/dict
+uv run python build_anima_dictionary.py \
+  --danbooru anima_pipeline/data/raw/danbooru.csv \
+  --gelbooru anima_pipeline/data/raw/gelbooru.csv \
+  --keep-categories 1 --min-count 50 --out-dir anima_pipeline/data/dict_artist
+uv run python build_anima_dictionary.py \
+  --danbooru anima_pipeline/data/raw/danbooru.csv \
+  --gelbooru anima_pipeline/data/raw/gelbooru.csv \
+  --keep-categories 3,4 --min-count 100 --out-dir anima_pipeline/data/dict_char
 ```
 
-> **Python のコマンド**(`pip`、`python run.py` など)は
-> **venv を有効化した状態**で実行します。新しいターミナルを開いたら毎回
-> `source venv/bin/activate` してください(有効化後は `python` がこの venv のものになります)。
+> Python コマンドは `uv run ...` で実行します。`source venv/bin/activate` は不要です。
 
 > 一般辞書はスナップ補正(別名→正規形・綴り寄せ)に、アーティスト/キャラ辞書は本文中の名前の
 > 完全一致検出に使います。アーティスト/キャラ辞書は任意で、無ければその検出が無効になるだけです。
@@ -133,9 +131,8 @@ ANIMA_CHAT_MODEL=
 
 セットアップでよく引っかかる点です。先に目を通しておくと安全です。
 
-- **`python` ではなく `python3`**:Ubuntu などには既定で `python` がありません。venv 作成は
-  `python3 -m venv venv` で行います。有効化(`source venv/bin/activate`)後は、その venv の
-  `python`/`pip` が使えます。新しいターミナルを開いたら毎回 `source venv/bin/activate` を。
+- **`uv` が無い**:https://docs.astral.sh/uv/ の手順でインストールしてください。
+  以後は `uv run ...` を使うので、venv の有効化は不要です。
 - **zip はダウンロードした場所から展開する**:`unzip` はカレントディレクトリを見るので、保存先を
   指定します。場所が分からなければ `find ~ -iname '*anima*'` で探せます。
 - **日本語環境のフォルダ名**:ダウンロードフォルダは英語の `~/Downloads` ではなく **`~/ダウンロード`**
@@ -150,11 +147,10 @@ ANIMA_CHAT_MODEL=
 ## 使い方
 
 ```bash
-cd anima_pipeline
-python run.py "茶髪の少女が教室の窓辺に立っている"
-python run.py "kantoku風の絵柄で、教室の窓辺に立つ少女"      # 本文中のアーティスト名を自動で @付与
-python run.py --tags "@kantoku" "公園のベンチに座る二人の少女"  # アーティストを手動指定
-python run.py --tags "fern" "本を読む少女"                     # 一般辞書にないキャラ名などを手動指定
+uv run python anima_pipeline/run.py "茶髪の少女が教室の窓辺に立っている"
+uv run python anima_pipeline/run.py "kantoku風の絵柄で、教室の窓辺に立つ少女"      # 本文中のアーティスト名を自動で @付与
+uv run python anima_pipeline/run.py --tags "@kantoku" "公園のベンチに座る二人の少女"  # アーティストを手動指定
+uv run python anima_pipeline/run.py --tags "fern" "本を読む少女"                     # 一般辞書にないキャラ名などを手動指定
 ```
 
 出力は「英訳 → Anima プロンプト → ネガティブプロンプト」の順に表示されます。Anima プロンプトと
@@ -175,6 +171,7 @@ python run.py --tags "fern" "本を読む少女"                     # 一般辞
 
 - **Anima** は CircleStone Labs の **非商用ライセンス**です(モデル自体の商用利用は不可)。
 - タグデータは **HDiffusion(John Steward)** さんの公開データに由来します(同梱せず、各自取得)。
+  自動ダウンロード機能を追加しても、本リポジトリでは CSV と生成済み辞書を再配布しません。
 - `anima_pipeline/prompts/anima_rules.txt` の**タグの並び順(構成)**は、CivitAI の **Crody**(Team-C)さんの
   プロンプト解説に基づいています(Anima 向けに言い換え・調整)。記事 https://civitai.com/articles/19107 /
   作者 https://civitai.com/user/Crody 。そのほかの知見は **dskjal.com** などコミュニティの検証と
