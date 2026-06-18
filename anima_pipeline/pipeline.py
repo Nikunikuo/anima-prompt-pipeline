@@ -305,8 +305,23 @@ class AnimaPipeline:
         return tags[:i] + add + tags[i:]
 
     # -- 実行 -----------------------------------------------------------------
-    def run(self, ja_prompt: str, extra_tags: list[str] | None = None) -> dict:
+    def run(
+        self,
+        ja_prompt: str,
+        extra_tags: list[str] | None = None,
+        fixed_profile: str | None = None,
+    ) -> dict:
         english = self.chat.translate_ja_en(ja_prompt) if self.translate else ja_prompt
+        fixed_profile_text = (fixed_profile or "").strip()
+        if fixed_profile_text:
+            english = (
+                f"{english}\n\n"
+                "Fixed LoRA character profile. The following traits may be "
+                "written in English or Japanese. Preserve them unless the user "
+                "prompt explicitly replaces that category. Include the relevant "
+                "Anima tags for them:\n"
+                f"{fixed_profile_text}"
+            )
 
         content = self.chat.chat(self._messages(english))
         obj = _loads_json_obj(content)
@@ -338,6 +353,7 @@ class AnimaPipeline:
         return {
             "input_ja": ja_prompt,
             "english": english,
+            "fixed_profile": fixed_profile_text,
             "raw": content,
             "tags": tags,
             "prompt": prompt,

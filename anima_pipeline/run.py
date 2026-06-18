@@ -29,6 +29,7 @@ def cmd_run(
     ja_prompt: str,
     extra_tags: list[str],
     *,
+    fixed_profile: str | None = None,
     generate_image: bool = False,
     comfy_provider: str | None = None,
     comfy_url: str | None = None,
@@ -60,7 +61,7 @@ def cmd_run(
     from pipeline import AnimaPipeline
     try:
         pipe = AnimaPipeline()
-        res = pipe.run(ja_prompt, extra_tags=extra_tags)
+        res = pipe.run(ja_prompt, extra_tags=extra_tags, fixed_profile=fixed_profile)
     except ChatConfigurationError as e:
         print(str(e), file=sys.stderr)
         sys.exit(1)
@@ -207,6 +208,12 @@ def main() -> None:
     ap.add_argument("--tags", default="",
                     help="comma-separated extra tags to inject (characters, "
                          "@artists) that are not in the general dictionary")
+    ap.add_argument("--profile", default=None,
+                    help="LoRA profile name under lora_profiles, or profile directory path")
+    ap.add_argument("--profile-root", default="lora_profiles",
+                    help="directory that contains LoRA profiles")
+    ap.add_argument("--profile-mode", default=None,
+                    help="LoRA profile mode, for example face, body, or full")
     ap.add_argument("--generate", action="store_true",
                     help="send the generated prompt to ComfyUI and download output images")
     ap.add_argument("--comfy-provider", default=None, choices=["local", "cloud"],
@@ -234,21 +241,48 @@ def main() -> None:
     args = ap.parse_args()
 
     if not args.input:
-        ap.print_help()
-        return
+        if not args.profile:
+            ap.print_help()
+            return
 
     extra = [t.strip() for t in args.tags.split(",") if t.strip()]
+    input_prompt = args.input or ""
+    fixed_profile = None
+    profile_ctx = None
+    if args.profile:
+        from lora_profiles import build_profile_context
+
+        profile_ctx = build_profile_context(
+            args.profile,
+            input_prompt,
+            mode=args.profile_mode,
+            profile_root=args.profile_root,
+        )
+        input_prompt = profile_ctx.prompt
+        fixed_profile = profile_ctx.fixed_profile
+        extra = profile_ctx.tags + extra
+
+    def profile_value(key: str) -> str | None:
+        if not profile_ctx:
+            return None
+        value = profile_ctx.profile.get(key)
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
+
     cmd_run(
-        args.input,
+        input_prompt,
         extra_tags=extra,
+        fixed_profile=fixed_profile,
         generate_image=args.generate,
         comfy_provider=args.comfy_provider,
         comfy_url=args.comfy_url,
         comfy_api_key=args.comfy_api_key,
         comfy_api_key_env=args.comfy_api_key_env,
-        comfy_workflow=args.comfy_workflow,
-        comfy_positive_node=args.comfy_positive_node,
-        comfy_negative_node=args.comfy_negative_node,
+        comfy_workflow=args.comfy_workflow or profile_value("workflow"),
+        comfy_positive_node=args.comfy_positive_node or profile_value("positive_node"),
+        comfy_negative_node=args.comfy_negative_node or profile_value("negative_node"),
         comfy_output_dir=args.comfy_output_dir,
         comfy_timeout=args.comfy_timeout,
         comfy_request_timeout=args.comfy_request_timeout,

@@ -1,0 +1,1 @@
+Avoid changing the hair length, eye shape, or body scale when the selected mode fixes them.

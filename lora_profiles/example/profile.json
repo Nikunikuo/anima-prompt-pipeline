@@ -1,0 +1,31 @@
+{
+  "name": "Example LoRA",
+  "tags": "example_trigger",
+  "default_mode": "full",
+  "default_prompt": "The character is standing against a plain background.",
+  "lora_path": "",
+  "workflow": "",
+  "positive_node": "",
+  "negative_node": "",
+  "modes": {
+    "face": [
+      "identity"
+    ],
+    "body": [
+      "identity",
+      "body"
+    ],
+    "full": [
+      "identity",
+      "body",
+      "outfit"
+    ]
+  },
+  "fragments": {
+    "identity": "identity.txt",
+    "body": "body.txt",
+    "outfit": "outfit.txt",
+    "style": "style.txt",
+    "negative_guard": "negative_guard.txt"
+  }
+}

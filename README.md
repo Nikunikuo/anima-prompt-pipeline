@@ -156,6 +156,36 @@ uv run python anima_pipeline/run.py --tags "fern" "本を読む少女"          
 出力は「英訳 → Anima プロンプト → ネガティブプロンプト」の順に表示されます。Anima プロンプトと
 ネガティブプロンプトを、ComfyUI の Anima ワークフローにそれぞれ貼って生成できます。
 
+### LoRA profile prompts
+
+LoRAごとに固定したい外見特徴がある場合は、`lora_profiles/` にプロファイルを作れます。
+`face` / `body` / `full` のような深度を切り替えて、Grokへ渡す前のプロンプトに固定特徴を
+自動で挿入します。
+
+```bash
+uv run python anima_pipeline/lora_profiles.py init my_lora --tags "my_trigger" --bats
+uv run python anima_pipeline/lora_profiles.py prompt my_lora face "黒いワンピースで立っている"
+uv run python anima_pipeline/run.py --profile my_lora --profile-mode full "白背景で立っている"
+```
+
+Windowsでは `--bats` で `prompt.bat` / `generate.bat` / `extract.bat` /
+`apply-extracted.bat` を作れます。
+
+```powershell
+.\lora_profiles\my_lora\prompt.bat face "黒いワンピースで立っている"
+.\lora_profiles\my_lora\generate.bat full "白背景で立っている"
+```
+
+参照画像から特徴のたたき台を作る場合は、認証済みの Grok Build CLI を使って抽出できます。
+抽出結果は必ずレビューしてください。
+
+```powershell
+.\lora_profiles\my_lora\extract.bat "D:\refs\character.png"
+.\lora_profiles\my_lora\apply-extracted.bat
+```
+
+詳しくは [`lora_profiles/README.md`](lora_profiles/README.md) を見てください。
+
 ComfyUI API へ直接送る場合は、ComfyUI 側でワークフローを `File -> Export Workflow (API)` から
 書き出し、positive / negative のテキスト入力ノード ID を指定します。画像取得は ComfyUI の
 履歴に出る画像を `/view` から取得するため、通常の `SaveImage` ノードを含めてください。
